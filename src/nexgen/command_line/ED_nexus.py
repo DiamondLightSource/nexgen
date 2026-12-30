@@ -13,8 +13,8 @@ from .. import log
 from ..beamlines.ED_params import ED_coord_system
 from ..beamlines.ED_singla_nxs import singla_nexus_writer
 from ..nxs_utils import Axis, TransformationType
-from . import config_parser, version_parser
 from .cli_config import CliConfig
+from .parse_utils import config_parser, version_parser
 
 logger = logging.getLogger("nexgen.EDNeXusGeneratorCLI")
 
@@ -45,15 +45,20 @@ def write_from_SINGLA_from_config(args):
         )
     params = CliConfig.from_file(args.config)
 
-    datafiles = [
-        Path(f).expanduser().resolve() for f in sorted(glob.glob(args.datafiles))
-    ]
+    datafiles = []
+    for pattern in args.datafiles:
+        path = Path(pattern).expanduser()
+        matches = [path] if path.is_file() else [Path(f) for f in glob.glob(str(path))]
+        if not matches:
+            raise FileNotFoundError(f"No data files match {pattern!r}")
+        datafiles.extend(f.resolve() for f in matches)
+    datafiles.sort()
 
     logger.warning("Have you checked the coordinate system convention?\n")
 
     # If anything has been passed regarding the new coordinate system convention
     # overwrite the existing dictionary
-    if params.coord_system.convention:
+    if params.coord_system and params.coord_system.convention:
         logger.info(
             f"New coordinate system convention: {params.coord_system.convention}."
         )
@@ -61,13 +66,13 @@ def write_from_SINGLA_from_config(args):
     else:
         logger.info(f"The following convention will be applied:\n{ED_coord_system}")
 
-    if params.coord_system.origin:
+    if params.coord_system and params.coord_system.origin:
         logger.info(
             f"New value for coordinate system found: {params.coord_system.origin}."
         )
         ED_coord_system["origin"] = tuple(params.coord_system.origin)
 
-    if params.coord_system.vectors:
+    if params.coord_system and params.coord_system.vectors:
         vectors = {}
         for v, ax in zip(params.coord_system.vectors, ["x", "y", "z"]):
             vectors[ax] = v
@@ -87,10 +92,9 @@ def write_from_SINGLA_from_config(args):
 
     # Source info from cli
     new_source = {
-        "name": params.source.facility.name,
-        "facility_id": params.source.facility.id,
-        "beamline": params.source.beamline,
-        "probe": params.source.probe,
+        "facility": params.instrument.source.facility,
+        "beamline": params.instrument.source.beamline,
+        "probe": params.instrument.source.probe,
     }
 
     # Find scan axis in parsed values
@@ -209,19 +213,18 @@ singla2_parser = subparsers.add_parser(
 singla2_parser.add_argument(
     "master",
     type=str,
-    required=True,
     help="HDF5 master file written by Singla detector.",
 )
 singla2_parser.add_argument(
     "datafiles",
     type=str,
     nargs="+",
-    required=True,
     help="List of input data files with full path",
 )
 singla2_parser.add_argument(
     "-n",
     "-n-imgs",
+    "--n-imgs",
     type=int,
     help="Total number of images collected.",
 )

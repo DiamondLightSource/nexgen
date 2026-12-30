@@ -88,11 +88,11 @@ def singla_nexus_writer(
 
     # Data files
     if not datafiles:
-        datafiles = [
+        datafiles = sorted(
             f
             for f in master_file.parent.iterdir()
             if nxsfile.stem + "_data" in f.as_posix()
-        ]
+        )
     logger.info(f"{len(datafiles)} data files in directory.")
 
     # Total number of images
