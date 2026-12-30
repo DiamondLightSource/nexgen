@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## Unreleased
+
+### Fixed
+- Restore ED_nexus CLI startup and configured Singla data-file argument handling.
+- Sort automatically discovered Singla data files by path before writing NeXus links.
+
 
 ## 0.12.0
 
